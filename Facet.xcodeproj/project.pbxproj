@@ -21,6 +21,7 @@
 		1348779E043149E953A726F3 /* KeypadThemeImportSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7EEE2BFD4EB7D3CBB2983E7B /* KeypadThemeImportSession.swift */; };
 		14B1C0241F65295E8812C1A5 /* zero_h18_template.hwx in Resources */ = {isa = PBXBuildFile; fileRef = FC8061A3EEDBA130D639BE33 /* zero_h18_template.hwx */; };
 		150A0666401C24DA131ED700 /* IconThemeStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3563C1EE5E564BFBB502268E /* IconThemeStore.swift */; };
+		5EE907612FFB4FBCB50505A0 /* IconThemeNames.swift in Sources */ = {isa = PBXBuildFile; fileRef = 28699FD23B2B4D1D8A489C8F /* IconThemeNames.swift */; };
 		162D4DD89C11AAA36D479027 /* TemporaryExport.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5CE4760FCE12B3150EE74BE /* TemporaryExport.swift */; };
 		16DC1733919EE369AE28501F /* Archive+BackingConfiguration.swift in Sources */ = {isa = PBXBuildFile; fileRef = EAD4C17EB570B5F0B12DE651 /* Archive+BackingConfiguration.swift */; };
 		1865215DB88DF84E1ECCAB41 /* LockScreenDesign.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4EE1081DA2419E7BD77AFE97 /* LockScreenDesign.swift */; };
@@ -128,6 +129,7 @@
 		BB76FBFF01960E0F6B3999B9 /* ZIPFoundation-LICENSE.txt in Resources */ = {isa = PBXBuildFile; fileRef = 2B15B154AAFB06ED7EA5C7B8 /* ZIPFoundation-LICENSE.txt */; };
 		BBCC2B1D49D15C27EF39BD67 /* KRWAccessManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = FE9332E4220A3D74AF195B8B /* KRWAccessManager.swift */; };
 		BDCE32031793DDB94576D01E /* CarIconTool.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A1E68BB70F1564801BBF9CA /* CarIconTool.swift */; };
+		66EE8AF8106E4E02A7AD7384 /* SystemIconThemeTool.swift in Sources */ = {isa = PBXBuildFile; fileRef = 821ACE61E63B4086BD9139E2 /* SystemIconThemeTool.swift */; };
 		BEBF7ED467FBE9EA4367D576 /* kaslr_slide.c in Sources */ = {isa = PBXBuildFile; fileRef = B57C6B81A936FC5422A88557 /* kaslr_slide.c */; };
 		BF03B896E37E338CD4274D24 /* Date+ZIP.swift in Sources */ = {isa = PBXBuildFile; fileRef = 44908996611E89A65EDA5B1F /* Date+ZIP.swift */; };
 		C0681424E182E45841D9100D /* duo_milestone.m in Sources */ = {isa = PBXBuildFile; fileRef = 1BF358E0A9F29FEAE674391D /* duo_milestone.m */; };
@@ -234,6 +236,7 @@
 		32B5B91F013C23DF0B021F21 /* StatusBarStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StatusBarStore.swift; sourceTree = "<group>"; };
 		32F5889AE00DB4C129186BF1 /* krw_ane_write.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = krw_ane_write.m; sourceTree = "<group>"; };
 		3563C1EE5E564BFBB502268E /* IconThemeStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IconThemeStore.swift; sourceTree = "<group>"; };
+		28699FD23B2B4D1D8A489C8F /* IconThemeNames.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IconThemeNames.swift; sourceTree = "<group>"; };
 		364912174B065A30467CA4A4 /* krw_bulk.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = krw_bulk.m; sourceTree = "<group>"; };
 		37FDB6C2B1EA1F7905093A7B /* SettingsTransfer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsTransfer.swift; sourceTree = "<group>"; };
 		3AA3763E7E6AA26FBDFEB4F3 /* String+ZIP.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "String+ZIP.swift"; sourceTree = "<group>"; };
@@ -261,6 +264,7 @@
 		56009918AA6268354BF84B35 /* write_max_template.hwx */ = {isa = PBXFileReference; path = write_max_template.hwx; sourceTree = "<group>"; };
 		56B950735AA2A2167908F209 /* SystemFontPorter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SystemFontPorter.swift; sourceTree = "<group>"; };
 		5A1E68BB70F1564801BBF9CA /* CarIconTool.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CarIconTool.swift; sourceTree = "<group>"; };
+		821ACE61E63B4086BD9139E2 /* SystemIconThemeTool.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SystemIconThemeTool.swift; sourceTree = "<group>"; };
 		5B3C1039746189C10CD87027 /* FileManager+ZIPDeprecated.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "FileManager+ZIPDeprecated.swift"; sourceTree = "<group>"; };
 		5BA0364E4A3714281C093E4A /* read_h12_template.hwx */ = {isa = PBXFileReference; path = read_h12_template.hwx; sourceTree = "<group>"; };
 		5C6EF8D3FCB244417293861E /* Hotd0gShim.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = Hotd0gShim.m; sourceTree = "<group>"; };
@@ -416,6 +420,7 @@
 				7A9B540AE29297792BE75997 /* IconColorSort.swift */,
 				EF5C3BD88B2A762E11571EA2 /* IconLayout.swift */,
 				3563C1EE5E564BFBB502268E /* IconThemeStore.swift */,
+				28699FD23B2B4D1D8A489C8F /* IconThemeNames.swift */,
 				7EEE2BFD4EB7D3CBB2983E7B /* KeypadThemeImportSession.swift */,
 				F699FB2C820B05E2DF1A15F3 /* KeypadThemeStore.swift */,
 				FE9332E4220A3D74AF195B8B /* KRWAccessManager.swift */,
@@ -544,6 +549,7 @@
 				A251D103F57F0D81F802C58E /* CardExtras.swift */,
 				F1FAB3559AB916A55DA21977 /* CardFaceApp.swift */,
 				5A1E68BB70F1564801BBF9CA /* CarIconTool.swift */,
+				821ACE61E63B4086BD9139E2 /* SystemIconThemeTool.swift */,
 				7A8B7D05B3337E645FB59484 /* CarPlayWallpaperTool.swift */,
 				79DE5788BDFF1A1B5C49BB3E /* DesktopMaterialTool.swift */,
 				0EAE9425FC10390CBDDA72A4 /* FacetLog.swift */,
@@ -943,6 +949,7 @@
 				0645E321F39729A7387A989F /* CallToneTool.swift in Sources */,
 				F0F08737691E7D1A83C92222 /* CarColorParser.swift in Sources */,
 				BDCE32031793DDB94576D01E /* CarIconTool.swift in Sources */,
+				66EE8AF8106E4E02A7AD7384 /* SystemIconThemeTool.swift in Sources */,
 				440BAF8EAE43D1A9A3499253 /* CarPlayWallpaperStore.swift in Sources */,
 				5030CC62B973AD3B3C006F1B /* CarPlayWallpaperTool.swift in Sources */,
 				79BC23848E6C08F6CDB998C8 /* CardExtras.swift in Sources */,
@@ -977,6 +984,7 @@
 				060DFE6F9EEA82BB0B7E119D /* IconImage.m in Sources */,
 				FF55393C4C25CAF4390370B6 /* IconLayout.swift in Sources */,
 				150A0666401C24DA131ED700 /* IconThemeStore.swift in Sources */,
+				5EE907612FFB4FBCB50505A0 /* IconThemeNames.swift in Sources */,
 				617FA485030F4D94CC33649E /* IconThemeTool.swift in Sources */,
 				BBCC2B1D49D15C27EF39BD67 /* KRWAccessManager.swift in Sources */,
 				DD72383A8D05694D3AF364FF /* KRWFileSelfTest.swift in Sources */,

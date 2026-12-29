@@ -45,8 +45,8 @@ final class KRWAccessManager: ObservableObject {
     /// Every KRW unlock/write/close sequence runs here, one at a time.
     private let serialQueue = DispatchQueue(label: "com.huami.facet.krw.serial", qos: .userInitiated)
 
-    func performWrite(_ work: @escaping () -> ToolOperationResult,
-                      completion: @escaping @MainActor (ToolOperationResult) -> Void) {
+    func performWrite<Value>(_ work: @escaping () -> Value,
+                             completion: @escaping @MainActor (Value) -> Void) {
         DispatchQueue.main.async { self.busy = true }
         serialQueue.async {
             let result = work()

@@ -18,7 +18,7 @@ struct ToolsView: View {
 
     // Each section's rows, sorted by localized title length (short → long) at render time.
     private var systemTools: [ToolEntry] {
-        var entries: [ToolEntry] = [
+        let entries: [ToolEntry] = [
             ToolEntry(icon: "dot.radiowaves.left.and.right",
                       title: L("AirDrop"),
                       detail: L("Keep “Everyone” permanently without 10-min limit"),
@@ -39,18 +39,6 @@ struct ToolsView: View {
                       title: L("Passcode Theme"),
                       detail: L("Customize system passcode key artwork"),
                       destination: AnyView(LockScreenTool(refreshSpringBoard: { model.respring() }))),
-            ToolEntry(icon: "square.grid.2x2",
-                      title: L("Custom App Icons"),
-                      detail: L("Replace icons & auto-hide originals"),
-                      destination: AnyView(IconThemeTool())),
-            ToolEntry(icon: "gearshape",
-                      title: L("Settings Icon Themes"),
-                      detail: L("Import artwork & inspect compatibility (preview only)"),
-                      destination: AnyView(SystemIconThemeTool(surface: .settings))),
-            ToolEntry(icon: "switch.2",
-                      title: L("Control Center Icon Themes"),
-                      detail: L("Preview Plampy themes & inspect resources"),
-                      destination: AnyView(SystemIconThemeTool(surface: .controlCenter))),
             ToolEntry(icon: "sparkles",
                       title: L("AI Home Organizer"),
                       detail: L("AI grouping, sorting & layout snapshots"),
@@ -76,11 +64,6 @@ struct ToolsView: View {
                       detail: L("Silence the disclosure beeps"),
                       destination: AnyView(CallToneTool())),
         ]
-        // When KRW is ready, the real (Assets.car) icon tool is available, so
-        // hide the legacy WebClip/bookmark-based "Custom App Icons" entry.
-        if krwReady {
-            entries.removeAll { $0.title == L("Custom App Icons") }
-        }
         return ToolEntry.sortedByTitle(entries)
     }
 
@@ -135,10 +118,6 @@ struct ToolsView: View {
                       title: L("WeType Input Method Skin"),
                       detail: L("Recolor keys (light/dark), replace icons & import skin packages"),
                       destination: AnyView(WeTypeSkinTool())),
-            ToolEntry(icon: "app.gift",
-                      title: L("Modify App Icon"),
-                      detail: L("Rebuild an app's Assets.car icon (diagnostics)"),
-                      destination: AnyView(CarIconTool())),
         ]
     }
 

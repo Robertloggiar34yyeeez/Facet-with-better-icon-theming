@@ -43,7 +43,7 @@ enum ThemeImages {
     }
 
     // A new image also drops file metadata and normalizes orientation.
-    static func thumbnail(_ bytes: Data) throws -> Data {
+    static func thumbnail(_ bytes: Data, maximumDimension: Int = 384) throws -> Data {
         guard !bytes.isEmpty, bytes.count <= 4 * mb,
               let source = CGImageSourceCreateWithData(bytes as CFData, nil),
               let props = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
@@ -54,7 +54,7 @@ enum ThemeImages {
         let options: [CFString: Any] = [
             kCGImageSourceCreateThumbnailFromImageAlways: true,
             kCGImageSourceCreateThumbnailWithTransform: true,
-            kCGImageSourceThumbnailMaxPixelSize: 384
+            kCGImageSourceThumbnailMaxPixelSize: maximumDimension
         ]
         guard let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary)
         else { throw DesignError.theme }
