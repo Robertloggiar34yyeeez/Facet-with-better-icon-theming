@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //
 //  RootView.swift
-//  Facet root: Tools / Backups / About tabs, first-run welcome.
+//  Facet tabs and first-run welcome.
 //
 
 import SwiftUI
@@ -14,14 +14,39 @@ struct RootView: View {
     var body: some View {
         TabView(selection: $tab) {
             NavigationStack { ToolsView() }
-                .tabItem { Label(L("Tools"), systemImage: "square.grid.2x2") }
+                .tabItem { Label(L("Home"), systemImage: "house") }
                 .tag(0)
-            NavigationStack { BackupsView() }
-                .tabItem { Label(L("Backups"), systemImage: "clock.arrow.circlepath") }
-                .tag(1)
-            NavigationStack { AboutView() }
-                .tabItem { Label(L("About"), systemImage: "info.circle") }
+            NavigationStack {
+                if #available(iOS 27.0, *) {
+                    CarIconTool()
+                } else {
+                    List {
+                        Label(L("Native app icon editing requires iOS 27 or later."), systemImage: "info.circle")
+                    }
+                    .navigationTitle(L("App Icons"))
+                }
+            }
+            .tabItem { Label(L("App Icons"), systemImage: "app.dashed") }
+            .tag(1)
+            NavigationStack { SystemIconThemeTool(surface: .settings) }
+                .tabItem { Label(L("Settings Icons"), systemImage: "gearshape") }
                 .tag(2)
+            NavigationStack { SystemIconThemeTool(surface: .controlCenter) }
+                .tabItem { Label(L("Control Center"), systemImage: "switch.2") }
+                .tag(3)
+            NavigationStack {
+                List {
+                    NavigationLink { BackupsView() } label: {
+                        Label(L("Backups"), systemImage: "clock.arrow.circlepath")
+                    }
+                    NavigationLink { AboutView() } label: {
+                        Label(L("About"), systemImage: "info.circle")
+                    }
+                }
+                .navigationTitle(L("More"))
+            }
+            .tabItem { Label(L("More"), systemImage: "ellipsis") }
+            .tag(4)
         }
         .tint(.blue)
         .task { await model.bootstrap() }
