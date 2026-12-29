@@ -10,9 +10,9 @@ on:
   workflow_dispatch:
     inputs:
       ref:
-        description: Branch, tag, or commit to build
+        description: Optional branch, tag, or commit (defaults to the selected workflow branch)
         type: string
-        default: main
+        default: ''
 
 permissions:
   contents: write
