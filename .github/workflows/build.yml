@@ -23,7 +23,7 @@ concurrency:
 
 jobs:
   build:
-    runs-on: macos-15
+    runs-on: macos-15-intel
     timeout-minutes: 180
     env:
       REF: ${{ github.event.release.tag_name || inputs.ref || github.ref }}
@@ -38,9 +38,9 @@ jobs:
       - name: Select Xcode 26.3 toolchain
         run: sudo xcode-select --switch /Applications/Xcode_26.3.app/Contents/Developer
 
-      - name: Verify Apple Silicon runner and SDK
+      - name: Verify Intel host and iOS cross-compiler
         run: |
-          test "$(uname -m)" = arm64
+          test "$(uname -m)" = x86_64
           xcodebuild -version
           xcodebuild -showsdks
 
@@ -70,6 +70,7 @@ jobs:
 
           APP="$RUNNER_TEMP/Facet.xcarchive/Products/Applications/Facet.app"
           test -f "$APP/Facet"
+          xcrun lipo -verify_arch arm64e "$APP/Facet"
           mkdir -p "$RUNNER_TEMP/ipa/Payload"
           cp -R "$APP" "$RUNNER_TEMP/ipa/Payload/"
           IPA_PATH="$RUNNER_TEMP/Facet_${VERSION}.ipa"
