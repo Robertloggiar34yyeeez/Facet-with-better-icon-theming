@@ -11,6 +11,8 @@
 import SwiftUI
 import PhotosUI
 import UIKit
+import UniformTypeIdentifiers
+import ImageIO
 
 struct CarIconTool: View {
     @ObservedObject private var krwAccess = KRWAccessManager.shared
@@ -22,6 +24,7 @@ struct CarIconTool: View {
     @State private var apps: [CarApp] = []
     @State private var appsLoaded = false
     @State private var search = ""
+    @State private var showTheme = false
 
     private var filteredApps: [CarApp] {
         let q = search.trimmingCharacters(in: .whitespaces).lowercased()
@@ -36,6 +39,12 @@ struct CarIconTool: View {
     var body: some View {
         KRWAccessGate {
             List {
+                Section {
+                    Button { showTheme = true } label: {
+                        Label(L("Import theme folder"), systemImage: "folder.badge.plus")
+                    }
+                    .disabled(!appsLoaded || !apps.contains(where: { $0.hasCar }))
+                }
                 Section {
                     if !appsLoaded {
                         HStack { ProgressView(); Text(L("Loading installed apps…")).foregroundStyle(.secondary) }
@@ -68,6 +77,9 @@ struct CarIconTool: View {
             }
             .searchable(text: $search, prompt: L("Search apps"))
             .task { await loadApps() }
+            .sheet(isPresented: $showTheme) {
+                CarIconThemeFolderView(apps: apps)
+            }
         }
         .navigationTitle(L("Modify App Icon"))
         .navigationBarTitleDisplayMode(.inline)
@@ -85,6 +97,349 @@ struct CarIconTool: View {
         }.value
         apps = list
         appsLoaded = true
+    }
+}
+
+// MARK: - Theme folder import (real app icons)
+
+private struct CarThemeIcon: Identifiable {
+    let id: String
+    let name: String
+    let png: Data
+}
+
+private struct CarThemeImport {
+    let icons: [CarThemeIcon]
+    let unmatched: Int
+    let unreadable: Int
+
+    private struct Candidate {
+        let url: URL
+        let priority: Int
+    }
+
+    /// Bundle ID names, including common SnowBoard scale and iPhone suffixes.
+    /// Do not guess from display names or use iPad-only artwork.
+    static func bundleName(_ url: URL) -> (String, Int)? {
+        var name = url.deletingPathExtension().lastPathComponent
+        if name.lowercased().hasSuffix("~ipad") { return nil }
+        if name.lowercased().hasSuffix("~iphone") { name.removeLast(7) }
+        var priority = 2
+        if name.hasSuffix("@3x") { name.removeLast(3); priority = 3 }
+        else if name.hasSuffix("@2x") { name.removeLast(3); priority = 2 }
+        else if name.hasSuffix("@1x") { name.removeLast(3); priority = 1 }
+        else { priority = 4 }
+        if name.lowercased().hasSuffix("~iphone") { name.removeLast(7) }
+        guard IconLayout.validBundleID(name) else { return nil }
+        return (name, priority)
+    }
+
+    static func read(folder: URL, apps: [CarIconTool.CarApp]) throws -> CarThemeImport {
+        let scoped = folder.startAccessingSecurityScopedResource()
+        defer { if scoped { folder.stopAccessingSecurityScopedResource() } }
+
+        let keys: Set<URLResourceKey> = [.isDirectoryKey, .isRegularFileKey, .isSymbolicLinkKey]
+        let root = try folder.resourceValues(forKeys: keys)
+        guard root.isDirectory == true, root.isSymbolicLink != true else {
+            throw IconThemeError.invalidInput(L("Choose a theme folder."))
+        }
+
+        // Match only installed apps whose catalog is eligible in the existing tool.
+        var installed: [String: CarIconTool.CarApp] = [:]
+        for app in apps where app.hasCar {
+            installed[app.bundleID.lowercased()] = app
+        }
+        var enumerationError: Error?
+        guard let enumerator = FileManager.default.enumerator(
+            at: folder, includingPropertiesForKeys: Array(keys),
+            options: [.skipsHiddenFiles],
+            errorHandler: { _, error in enumerationError = error; return false }
+        ) else {
+            throw IconThemeError.invalidInput(L("Cannot read theme folder."))
+        }
+        var flat: [URL] = []
+        var iconBundles: [URL] = []
+        var scanned = 0
+        let rootIsIconBundles = folder.lastPathComponent.lowercased() == "iconbundles"
+        for case let url as URL in enumerator {
+            try Task.checkCancellation()
+            scanned += 1
+            guard scanned <= 25_000 else {
+                throw IconThemeError.invalidInput(L("Theme folder contains too many files."))
+            }
+            let values = try url.resourceValues(forKeys: keys)
+            if values.isSymbolicLink == true {
+                enumerator.skipDescendants()
+                continue
+            }
+            guard values.isRegularFile == true, url.pathExtension.lowercased() == "png" else { continue }
+            flat.append(url)
+            let parentComponents = url.deletingLastPathComponent().pathComponents
+                .dropFirst(folder.pathComponents.count)
+            if rootIsIconBundles || parentComponents.contains(where: { $0.lowercased() == "iconbundles" }) {
+                iconBundles.append(url)
+            }
+        }
+        if let enumerationError { throw enumerationError }
+
+        // When an IconBundles directory exists, ignore unrelated PNG artwork outside it.
+        let files = iconBundles.isEmpty ? flat : iconBundles
+        var groups: [String: [Candidate]] = [:]
+        var unmatched = Set<String>()
+        for url in files {
+            guard let (name, priority) = bundleName(url) else { continue }
+            let key = name.lowercased()
+            guard installed[key] != nil else { unmatched.insert(key); continue }
+            groups[key, default: []].append(Candidate(url: url, priority: priority))
+        }
+
+        var icons: [CarThemeIcon] = []
+        var unreadable = 0
+        var totalBytes = 0
+        for key in groups.keys.sorted() {
+            try Task.checkCancellation()
+            guard let app = installed[key], let candidates = groups[key] else { continue }
+            // Prefer a plain name; otherwise choose the highest scale, with a
+            // deterministic path tie-breaker. Try another variant if one is corrupt.
+            let sorted = candidates.sorted {
+                $0.priority != $1.priority ? $0.priority > $1.priority : $0.url.path < $1.url.path
+            }
+            var artwork: Data?
+            for candidate in sorted {
+                artwork = autoreleasepool {
+                    let options: [CFString: Any] = [
+                        kCGImageSourceCreateThumbnailFromImageAlways: true,
+                        kCGImageSourceCreateThumbnailWithTransform: true,
+                        kCGImageSourceThumbnailMaxPixelSize: 1024,
+                    ]
+                    guard let source = CGImageSourceCreateWithURL(candidate.url as CFURL, nil),
+                          CGImageSourceGetType(source) as String? == UTType.png.identifier,
+                          let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary),
+                          image.width == image.height else { return nil }
+                    return UIImage(cgImage: image).pngData()
+                }
+                if artwork != nil { break }
+            }
+            guard let png = artwork else { unreadable += 1; continue }
+            totalBytes += png.count
+            guard totalBytes <= 128 * 1024 * 1024 else {
+                throw IconThemeError.invalidInput(L("Theme artwork exceeds the 128 MB import limit."))
+            }
+            icons.append(CarThemeIcon(id: app.bundleID, name: app.name, png: png))
+        }
+        icons.sort { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+        return CarThemeImport(icons: icons, unmatched: unmatched.count, unreadable: unreadable)
+    }
+}
+
+private struct CarIconThemeFolderView: View {
+    let apps: [CarIconTool.CarApp]
+
+    @Environment(\.dismiss) private var dismiss
+    @EnvironmentObject private var model: AppModel
+    @State private var picking = false
+    @State private var reading = false
+    @State private var busy = false
+    @State private var folderName = ""
+    @State private var imported: CarThemeImport?
+    @State private var selected = Set<String>()
+    @State private var search = ""
+    @State private var useDark = false
+    @State private var failure: String?
+    @State private var progress = 0
+    @State private var total = 0
+    @State private var currentApp = ""
+    @State private var feedback: ToolOperationFeedback?
+    @State private var canRefresh = false
+    @State private var confirmApply = false
+
+    private var icons: [CarThemeIcon] { imported?.icons ?? [] }
+    private var chosen: [CarThemeIcon] { icons.filter { selected.contains($0.id) } }
+    private var visible: [CarThemeIcon] {
+        let q = search.trimmingCharacters(in: .whitespacesAndNewlines)
+        return q.isEmpty ? icons : icons.filter {
+            $0.name.localizedCaseInsensitiveContains(q) || $0.id.localizedCaseInsensitiveContains(q)
+        }
+    }
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section {
+                    Button { picking = true } label: {
+                        Label(folderName.isEmpty ? L("Choose theme folder") : folderName,
+                              systemImage: "folder")
+                    }
+                    .disabled(reading || busy)
+                    if reading { ProgressView(L("Reading theme…")) }
+                    if let failure { Text(failure).foregroundStyle(.red) }
+                    if let imported {
+                        Text("\(imported.icons.count) " + L("matched apps") + " · \(imported.unmatched) " + L("unmatched") + " · \(imported.unreadable) " + L("unreadable"))
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
+                    Toggle(L("Use same artwork for dark icons"), isOn: $useDark)
+                        .disabled(busy)
+                } footer: {
+                    Text(L("Choose a folder containing square PNGs named by bundle ID, or a theme with an IconBundles folder. Only installed apps supported by Modify App Icon are matched."))
+                }
+                if !icons.isEmpty {
+                    Section {
+                        HStack {
+                            Button(L("Select all")) { selected = Set(icons.map(\.id)) }
+                                .buttonStyle(.borderless)
+                            Spacer()
+                            Button(L("Deselect all")) { selected.removeAll() }
+                                .buttonStyle(.borderless)
+                        }
+                        .disabled(busy || reading)
+                        ForEach(visible) { icon in
+                            Button {
+                                if selected.contains(icon.id) { selected.remove(icon.id) }
+                                else { selected.insert(icon.id) }
+                            } label: {
+                                HStack(spacing: 12) {
+                                    IconThumb(data: icon.png)
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text(icon.name.isEmpty ? icon.id : icon.name)
+                                            .foregroundStyle(.primary)
+                                        Text(icon.id).font(.caption).foregroundStyle(.secondary)
+                                    }
+                                    Spacer()
+                                    Image(systemName: selected.contains(icon.id) ? "checkmark.circle.fill" : "circle")
+                                        .foregroundStyle(selected.contains(icon.id) ? Color.accentColor : Color.secondary)
+                                }
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityAddTraits(selected.contains(icon.id) ? .isSelected : [])
+                            .disabled(busy || reading)
+                        }
+                    } header: {
+                        Text("\(selected.count)/\(icons.count) " + L("selected"))
+                    }
+                }
+                if busy {
+                    Section {
+                        ProgressView(value: Double(progress), total: Double(max(total, 1))) {
+                            Text("\(progress)/\(total) · " + currentApp)
+                        }
+                    }
+                }
+                if let feedback {
+                    Section { ToolFeedbackRow(feedback: feedback) }
+                }
+                if canRefresh {
+                    Section {
+                        Button {
+                            canRefresh = false
+                            model.respring()
+                        } label: {
+                            Label(L("Refresh icon cache (respring)"), systemImage: "arrow.clockwise")
+                        }
+                        .disabled(busy || reading)
+                    } footer: {
+                        Text(L("All selected icons were applied. Respring once to refresh the Home Screen."))
+                    }
+                }
+            }
+            .navigationTitle(L("Import icon theme"))
+            .navigationBarTitleDisplayMode(.inline)
+            .searchable(text: $search, prompt: L("Search apps"))
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(L("Done")) { dismiss() }.disabled(busy || reading)
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button(L("Apply") + " (\(chosen.count))") { confirmApply = true }
+                        .disabled(busy || reading || chosen.isEmpty || canRefresh)
+                }
+            }
+            .interactiveDismissDisabled(busy || reading)
+            .fileImporter(isPresented: $picking, allowedContentTypes: [.folder]) { result in
+                switch result {
+                case .failure(let error):
+                    if (error as NSError).code != NSUserCancelledError { failure = error.localizedDescription }
+                case .success(let url):
+                    importFolder(url)
+                }
+            }
+            .confirmationDialog(L("Apply selected icons?"), isPresented: $confirmApply, titleVisibility: .visible) {
+                Button(L("Apply") + " (\(chosen.count))") { applySelected() }
+                Button(L("Cancel"), role: .cancel) {}
+            } message: {
+                Text(L("Facet will replace the selected real app icons using its existing Modify App Icon tool. Layered icons may not fully change. If an operation fails, the batch stops."))
+            }
+        }
+    }
+
+    private func importFolder(_ url: URL) {
+        reading = true
+        failure = nil
+        let installed = apps
+        Task { @MainActor in
+            defer { reading = false }
+            do {
+                let result = try await Task.detached(priority: .userInitiated) {
+                    try CarThemeImport.read(folder: url, apps: installed)
+                }.value
+                imported = result
+                folderName = url.lastPathComponent
+                selected = Set(result.icons.map(\.id))
+                search = ""
+                feedback = nil
+                canRefresh = false
+                if result.icons.isEmpty {
+                    failure = L("No readable PNGs matched supported installed apps.")
+                }
+            } catch {
+                // Keep the previous preview on failed import.
+                failure = error.localizedDescription
+            }
+        }
+    }
+
+    private func applySelected() {
+        let items = chosen
+        guard !busy, !reading, !items.isEmpty else { return }
+        busy = true
+        canRefresh = false
+        feedback = nil
+        progress = 0
+        total = items.count
+        let dark = useDark
+        Task { @MainActor in
+            defer { busy = false }
+            for item in items {
+                currentApp = item.name
+                let result = await Task.detached(priority: .userInitiated) {
+                    autoreleasepool { () -> ToolOperationFeedback in
+                        guard let ui = UIImage(data: item.png), let cg = ui.cgImage else {
+                            return ToolOperationFeedback(kind: .error, title: L("Cannot read PNG"))
+                        }
+                        let inspected = CarIconApply.inspect(bundleID: item.id)
+                        guard !inspected.icons.isEmpty else {
+                            return ToolOperationFeedback(kind: .error, title: L("No supported icon renditions"))
+                        }
+                        let result = CarIconApply.apply(bundleID: item.id, light: cg, dark: dark ? cg : nil)
+                        if result.kind == .success || result.kind == .warning {
+                            CarIconApply.saveApplied(item.id, light: ui, dark: dark ? ui : nil)
+                        }
+                        return result
+                    }
+                }.value
+                guard result.kind == .success else {
+                    feedback = ToolOperationFeedback(
+                        kind: result.kind,
+                        title: "\(progress)/\(items.count) " + L("icons applied; batch stopped"),
+                        detail: item.id + " · " + result.title + (result.detail.map { " · " + $0 } ?? "")
+                    )
+                    return
+                }
+                progress += 1
+                selected.remove(item.id)
+            }
+            feedback = ToolOperationFeedback(kind: .success, title: "\(progress)/\(items.count) " + L("icons applied"))
+            canRefresh = true
+        }
     }
 }
 
@@ -303,11 +658,28 @@ enum CarIconApply {
         guard let car = FacetCarIconLocate(bundleID, &iconName, &failure) else {
             return err(L("Could not locate the app's Assets.car"), failure)
         }
-        if !FileManager.default.fileExists(atPath: backupURL(bundleID).path) {
-            try? FileManager.default.createDirectory(at: backupDir, withIntermediateDirectories: true)
-            if let data = ToolBackendRegistry.shared.readFile(at: car) ?? FileManager.default.contents(atPath: car) {
-                try? data.write(to: backupURL(bundleID), options: .atomic)
+        // Do not modify a catalog unless an original backup is available.
+        let originalURL = backupURL(bundleID)
+        do {
+            if !FileManager.default.fileExists(atPath: originalURL.path) {
+                guard let data = ToolBackendRegistry.shared.readFile(at: car) ?? FileManager.default.contents(atPath: car),
+                      !data.isEmpty else {
+                    return err(L("Could not save original icon backup"), nil)
+                }
+                try FileManager.default.createDirectory(at: backupDir, withIntermediateDirectories: true)
+                try data.write(to: originalURL, options: .atomic)
+                guard try Data(contentsOf: originalURL) == data else {
+                    try? FileManager.default.removeItem(at: originalURL)
+                    return err(L("Could not verify original icon backup"), nil)
+                }
+            } else {
+                let attributes = try FileManager.default.attributesOfItem(atPath: originalURL.path)
+                guard let size = attributes[.size] as? NSNumber, size.int64Value > 0 else {
+                    return err(L("Original icon backup is empty"), nil)
+                }
             }
+        } catch {
+            return err(L("Could not save original icon backup"), error.localizedDescription as NSString)
         }
         var replaced: Int = 0, createdDark: ObjCBool = false, f2: NSString?
         // Key-preserving CoreUI re-encode of the AppIcon renditions (AssetCatalogWrapper
