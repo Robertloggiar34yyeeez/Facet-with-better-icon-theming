@@ -2,7 +2,7 @@ name: Build IPA
 
 on:
   push:
-    branches: [main]
+    branches: [main, feature/native-icon-theme-folders]
     tags:
       - "v*"
   pull_request:
@@ -23,8 +23,8 @@ concurrency:
 
 jobs:
   build:
-    runs-on: xcode-27
-    timeout-minutes: 30
+    runs-on: macos-latest
+    timeout-minutes: 45
     env:
       REF: ${{ github.event.release.tag_name || inputs.ref || github.ref }}
       TAG: ${{ github.event.release.tag_name || (startsWith(github.ref, 'refs/tags/') && github.ref_name) || '' }}
