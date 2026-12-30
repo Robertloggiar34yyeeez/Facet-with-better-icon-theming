@@ -1,0 +1,20 @@
+name: Hosted runner diagnostics
+on:
+  push:
+    branches: [ci/runner-diagnostics]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  runner-check:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-latest, xcode-27]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 5
+    steps:
+      - name: Confirm allocation
+        run: |
+          echo "Runner assigned"
+          uname -a
