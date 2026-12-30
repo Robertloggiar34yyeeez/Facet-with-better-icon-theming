@@ -61,7 +61,7 @@ struct CarIconTool: View {
             List {
                 Section {
                     Button { showTheme = true } label: {
-                        Label(L("Import theme folder"), systemImage: "folder.badge.plus")
+                        Label(L("Select icon theme folder"), systemImage: "folder.badge.plus")
                     }
                     .disabled(restoring || !appsLoaded || !apps.contains(where: { $0.hasCar }))
                 }
@@ -309,8 +309,13 @@ private struct CarIconThemeFolderView: View {
                         overriding = nil
                         picking = true
                     } label: {
-                        Label(draft?.folderName ?? L("Choose theme folder"),
-                              systemImage: "folder")
+                        VStack(alignment: .leading, spacing: 4) {
+                            Label(draft == nil ? L("Select icon theme folder") : L("Change icon theme folder"),
+                                  systemImage: "folder")
+                            if let folder = draft?.folderName {
+                                Text(folder).font(.caption).foregroundStyle(.secondary)
+                            }
+                        }
                     }
                     .disabled(reading || busy || !loaded)
                     if reading { ProgressView(L("Reading theme…")) }
@@ -327,11 +332,13 @@ private struct CarIconThemeFolderView: View {
                 if !icons.isEmpty {
                     Section {
                         HStack {
-                            Button(L("Select all")) { select(Set(icons.map(\.id))) }
+                            Button(L("Select all") + " (\(icons.count))") { select(Set(icons.map(\.id))) }
                                 .buttonStyle(.borderless)
+                                .disabled(chosen.count == icons.count)
                             Spacer()
                             Button(L("Deselect all")) { select([]) }
                                 .buttonStyle(.borderless)
+                                .disabled(chosen.isEmpty)
                         }
                         .disabled(busy || reading)
                         ForEach(visible) { icon in
