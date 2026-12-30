@@ -18,3 +18,8 @@ jobs:
         run: |
           echo "Runner assigned"
           uname -a
+      - name: Verify installed Apple toolchain
+        if: runner.os == 'macOS'
+        run: |
+          xcodebuild -version
+          xcodebuild -showsdks
